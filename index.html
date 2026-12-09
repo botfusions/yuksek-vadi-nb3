@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Katmanlı Scroll Demo</title>
+<style>
+:root{--sky-top:#7fc4f0;--sky-bot:#e8f4fb;--txt:#10243a;--sub:#3b5670;--tone:1}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth}
+body{font-family:ui-sans-serif,-apple-system,"Inter","Helvetica Neue",sans-serif;background:#0b1020;color:var(--txt)}
+.track{height:480vh;position:relative}
+.stage{position:sticky;top:0;height:100vh;overflow:hidden;background:linear-gradient(var(--sky-top),var(--sky-bot))}
+.layer{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 100%;will-change:transform,opacity;pointer-events:none;user-select:none;filter:brightness(var(--tone))}
+.layer.nofilter{filter:none}
+#sky{z-index:1}#stars{z-index:2;opacity:0}#base{z-index:3}#far{z-index:3}
+.hero{position:absolute;z-index:4;left:0;right:0;top:20vh;text-align:center;padding:0 6vw;transition:color .1s}
+.hero h1{font-size:clamp(3.2rem,15vw,12rem);line-height:.9;letter-spacing:-.04em;font-weight:800;color:var(--txt);will-change:transform,opacity}
+.hero p{margin-top:2vh;font-size:clamp(1rem,1.6vw,1.35rem);color:var(--sub);letter-spacing:.02em}
+#near{z-index:5}#hf{z-index:7}#lights{z-index:8;opacity:0}#grass{z-index:9}
+.chapter{position:absolute;z-index:10;left:6vw;bottom:14vh;max-width:min(30rem,88vw);opacity:0;transform:translateY(24px);color:#fff;text-shadow:0 2px 20px rgba(0,0,0,.45)}
+.chapter h2{font-size:clamp(1.6rem,3.6vw,2.8rem);letter-spacing:-.02em;margin-bottom:.5rem}
+.chapter p{line-height:1.5;opacity:.9}
+.chapter.right{left:auto;right:6vw;text-align:right;bottom:auto;top:16vh}
+.cta{display:inline-block;margin-top:1.2rem;padding:.8rem 1.4rem;border-radius:999px;background:#fff;color:#10243a;text-decoration:none;font-weight:600;text-shadow:none;transition:transform .35s cubic-bezier(.2,.8,.2,1),box-shadow .35s}
+.cta:hover,.cta:focus-visible{transform:translateY(-3px) scale(1.04);box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.hint{position:absolute;z-index:10;bottom:2.5vh;left:50%;transform:translateX(-50%);color:#fff;font-size:.75rem;letter-spacing:.2em;text-transform:uppercase;opacity:.8}
+@media (max-aspect-ratio:1/1){.layer{object-position:66% 100%}}
+@media (max-width:600px){.hero{top:14vh}.chapter{left:5vw;bottom:12vh}.chapter.right{right:5vw;top:12vh}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.layer,.hero h1{will-change:auto}.chapter{transition:none}}
+.hoverable{transition:transform .6s cubic-bezier(.2,.8,.2,1)}
+</style></head><body>
+<main class="track" id="track"><div class="stage" id="stage">
+<img class="layer nofilter" id="sky" src="assets/01-sky.png" alt="">
+<img class="layer nofilter" id="stars" src="assets/02-stars.png" alt="">
+<img class="layer" id="base" src="assets/02b-base-fill.png" alt="">
+<img class="layer" id="far" src="assets/03-mountains-far.png" alt="">
+<div class="hero" id="hero"><h1>Yüksek<br>Vadi</h1><p>Katmanlı scroll: başlık dağların arkasında</p></div>
+<img class="layer" id="near" src="assets/04-mountains-near.png" alt="">
+<img class="layer hoverable" id="hf" src="assets/06-house-figure.png" alt="">
+<img class="layer nofilter" id="lights" src="assets/07-house-lights.png" alt="">
+<img class="layer" id="grass" src="assets/08-grass.png" alt="">
+<section class="chapter" data-in="0.28" data-out="0.5"><h2>Altın saat</h2><p>Gökyüzü ve metin rengi scroll ile akar; her katman farklı hızda kayar.</p></section>
+<section class="chapter right" data-in="0.55" data-out="0.78"><h2>Işıklar yanıyor</h2><p>Gece çökerken evin pencereleri ayrı bir katmanla yanar.</p></section>
+<section class="chapter" data-in="0.84" data-out="1.1"><h2>Katmanları kendin ayır</h2><p>Bu sürümde katmanlar Nano Banana 3 ile üretildi.</p><a class="cta" href="#track">Başa dön</a></section>
+<div class="hint">kaydır</div>
+</div></main>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const track=$('track'),root=document.documentElement.style;
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const speed={base:.04,far:.04,near:0,hf:0,lights:0,grass:.3,sky:0}; // toplam scroll boyunca vh kaymasi (oran)
+const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const mix=(a,b,t)=>'#'+hex(a).map((v,i)=>Math.round(v+(hex(b)[i]-v)*t).toString(16).padStart(2,'0')).join('');
+// [progress, skyTop, skyBot, title, sub, brightness]
+const K=[[0,'#7fc4f0','#e8f4fb','#10243a','#3b5670',1],[.4,'#f08a4b','#ffd9a0','#4a1d12','#7a3a22',.92],[.75,'#0b1030','#3a2a5c','#e9ecff','#aab4e0',.45],[1,'#050818','#14183a','#f3f5ff','#9aa6d6',.38]];
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+function frame(){
+  const p=clamp(scrollY/(track.offsetHeight-innerHeight||1));
+  let i=0;while(i<K.length-2&&p>K[i+1][0])i++;
+  const a=K[i],b=K[i+1],t=clamp((p-a[0])/(b[0]-a[0]));
+  root.setProperty('--sky-top',mix(a[1],b[1],t));root.setProperty('--sky-bot',mix(a[2],b[2],t));
+  root.setProperty('--txt',mix(a[3],b[3],t));root.setProperty('--sub',mix(a[4],b[4],t));
+  root.setProperty('--tone',(a[5]+(b[5]-a[5])*t).toFixed(3));
+  $('stars').style.opacity=clamp((p-.55)/.2);$('sky').style.opacity=1-clamp((p-.45)/.25);
+  $('lights').style.opacity=clamp((p-.68)/.12);
+  if(!reduce){
+    const h=innerHeight;
+    for(const k in speed){const el=$(k);el.style.transform=`translate3d(0,${(1-p)*speed[k]*h*2}px,0)`}
+    const hero=$('hero'),hp=clamp(p/.3);
+    hero.firstElementChild.style.transform=`translate3d(0,${p*h*.35}px,0) scale(${1+p*.15})`;
+    hero.firstElementChild.style.opacity=1-clamp((p-.3)/.2);
+    hero.lastElementChild.style.opacity=1-clamp(p/.12);
+  }
+  document.querySelectorAll('.chapter').forEach(c=>{
+    const i0=+c.dataset.in,o=+c.dataset.out;
+    const v=reduce?(p>i0&&p<o?1:0):clamp((p-i0)/.06)*(1-clamp((p-o)/.06));
+    c.style.opacity=v;c.style.transform=reduce?'none':`translateY(${(1-v)*24}px)`;
+  });
+  document.querySelector('.hint').style.opacity=.8*(1-clamp(p/.05));
+}
+let tick=false;
+addEventListener('scroll',()=>{if(!tick){tick=true;requestAnimationFrame(()=>{tick=false;frame()})}},{passive:true});
+addEventListener('resize',frame);frame();
+// hover mikro animasyonu: figur/ev katmani fareye gore hafif kayar
+const hf=$('hf');
+if(!reduce&&matchMedia('(hover:hover)').matches)addEventListener('mousemove',e=>{
+  const x=(e.clientX/innerWidth-.5)*2;$('far').dataset.mx=x;
+  document.querySelectorAll('.layer').forEach(l=>{const d=speed[l.id]||0;l.style.translate=`${-x*d*40}px 0`});
+},{passive:true});
+})();
+</script></body></html>
